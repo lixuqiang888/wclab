@@ -88,7 +88,20 @@ NSInteger WCImportSandboxTokens(NSString *raw, NSArray<NSString *> *_Nullable *_
 /// 当前进程已生效的外部沙盒 Token 路径列表。
 NSArray<NSString *> *WCActiveSandboxTokenPaths(void);
 
-/// 清除已保存的外部沙盒 Token。
+/// 清除已保存的外部沙盒 Token（同时释放本进程已消费的扩展 handle）。
 void WCClearSandboxTokens(void);
+
+/// 激活助手发行 Token 的三条根路径（与 HDManager / blobswap 一致）。
+NSArray<NSString *> *WCActivationTokenRoots(void);
+
+/// 作为激活助手发行三条根路径的读写 Token：先经当前逃逸通道拿到路径权限，
+/// 再用 sandbox_extension_issue_file 发行。返回字典：
+/// tokens（NSArray<NSString *>）、text（换行拼接，可直接复制）、
+/// failed（NSArray<NSString *>，每条失败的路径与原因，不含 Token 内容）。
+/// 移植自 HDManager 的 WQMSandboxTokenStore.issueActivationTokens（GPL-3.0）。
+NSDictionary<NSString *, id> *WCIssueActivationTokens(void);
+
+/// 已生效 Token 是否覆盖 path（等于根路径或在其之下）。
+BOOL WCHasSandboxTokenCoverage(NSString *path);
 
 NS_ASSUME_NONNULL_END

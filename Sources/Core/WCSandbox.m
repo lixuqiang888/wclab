@@ -15,6 +15,7 @@
 #import "WCLSDatabase.h"
 #import "worse_query.h"
 #import "WCHotd0g.h"
+#import <Security/Security.h>
 
 #include <dlfcn.h>
 #include <objc/message.h>
@@ -38,6 +39,8 @@ static NSString *const kSandboxTokensKey = @"wclab.sandboxTokens.v1";
 static NSString *const kAppsRoot = @"/private/var/mobile/Containers/Data/Application";
 
 extern int64_t sandbox_extension_consume(const char *token);
+extern int sandbox_extension_release(int64_t handle);
+extern char *sandbox_extension_issue_file(const char *extension_class, const char *path, uint32_t flags);
 
 static NSString *WCLastGoodGroup;   // 只在授权串行调用里读写
 static NSString *WCPreferredContainerPath;   // 多开时选中的微信容器
@@ -55,7 +58,16 @@ static void WCSandboxLog(NSString *format, ...) {
                                                       userInfo:@{@"message": message}];
 }
 
+// MARK: - 沙盒 Token（激活助手 / 导入消费）
+//
+// 移植自 HDManager（hseons/HDManager，GPL-3.0）的 WQMSandboxTokenStore 与
+// Hotd0gShim.hd_issue_token：发行三条根路径的 com.apple.app-sandbox.read-write
+// Token 供其它 App（任意 Bundle ID）导入消费；本 App 也可导入外部 Token，
+// 启动时重新消费，绕开 App Group / 精确 App ID 依赖。
+// Token 是沙盒扩展凭据：优先存 Keychain，日志只记 handle/路径，绝不打印全文。
+
 static NSMutableSet<NSString *> *WCConsumedTokenRoots;
+static NSMutableArray<NSNumber *> *WCConsumedTokenHandles;
 static NSLock *WCTokenLock(void) {
     static NSLock *lock;
     static dispatch_once_t once;
@@ -63,33 +75,128 @@ static NSLock *WCTokenLock(void) {
     return lock;
 }
 
+NSArray<NSString *> *WCActivationTokenRoots(void) {
+    return @[
+        @"/private/var/mobile/Containers/Data/Application",
+        @"/private/var/mobile/Media",
+        @"/private/var/mobile/Library",
+    ];
+}
+
 static NSString *WCNormalizeTokenPath(NSString *path) {
     if (!path.length) return @"";
     NSString *p = [path stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    while (p.length > 1 && [p hasSuffix:@"/"]) {
-        p = [p substringToIndex:p.length - 1];
-    }
+    if (![p hasPrefix:@"/"]) return @"";
+    p = p.stringByStandardizingPath;
     if ([p hasPrefix:@"/var/"]) {
         p = [@"/private" stringByAppendingString:p];
+    }
+    while (p.length > 1 && [p hasSuffix:@"/"]) {
+        p = [p substringToIndex:p.length - 1];
     }
     return p;
 }
 
+/// blobswap Token 格式为分号分隔、末段是被授权路径。畸形输入直接拒绝，
+/// 不把任意剪贴板文本喂给 sandbox_extension_consume。
 static NSString *_Nullable WCExtractTokenPath(NSString *token) {
     NSArray<NSString *> *parts = [token componentsSeparatedByString:@";"];
-    if (!parts.count) return nil;
-    NSString *last = [parts.lastObject stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    return [last hasPrefix:@"/"] ? last : nil;
+    if (parts.count < 2) return nil;
+    NSString *path = WCNormalizeTokenPath(parts.lastObject ?: @"");
+    return path.length ? path : nil;
 }
+
+static BOOL WCIsWellFormedToken(NSString *token) {
+    if (token.length < 16 || token.length > 8192) return NO;
+    if ([token rangeOfCharacterFromSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].location != NSNotFound) return NO;
+    return WCExtractTokenPath(token) != nil;
+}
+
+#pragma mark Token 存储（Keychain 优先，旧 UserDefaults 自动迁移）
+
+static NSString *const kTokenKeychainService = @"com.huami.wclab.sandboxTokens";
+static NSString *const kTokenKeychainAccount = @"tokens.v1";
+
+static NSDictionary *WCTokenKeychainQuery(void) {
+    return @{
+        (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: kTokenKeychainService,
+        (__bridge id)kSecAttrAccount: kTokenKeychainAccount,
+    };
+}
+
+static NSArray<NSString *> *_Nullable WCLoadTokensFromKeychain(void) {
+    NSMutableDictionary *query = [WCTokenKeychainQuery() mutableCopy];
+    query[(__bridge id)kSecReturnData] = @YES;
+    query[(__bridge id)kSecMatchLimit] = (__bridge id)kSecMatchLimitOne;
+    CFTypeRef result = NULL;
+    OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &result);
+    if (status != errSecSuccess || !result) return nil;
+    NSData *data = CFBridgingRelease(result);
+    id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    if (![parsed isKindOfClass:NSArray.class]) return nil;
+    NSMutableArray<NSString *> *tokens = [NSMutableArray array];
+    for (id item in parsed) {
+        if ([item isKindOfClass:NSString.class] && [item length]) [tokens addObject:item];
+    }
+    return tokens;
+}
+
+/// 返回 NO 表示 Keychain 不可用（LiveContainer 客体常见 errSecMissingEntitlement），
+/// 调用方回退 UserDefaults，保证功能可用。
+static BOOL WCSaveTokensToKeychain(NSArray<NSString *> *tokens) {
+    SecItemDelete((__bridge CFDictionaryRef)WCTokenKeychainQuery());
+    if (!tokens.count) return YES;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:tokens options:0 error:nil];
+    if (!data) return NO;
+    NSMutableDictionary *item = [WCTokenKeychainQuery() mutableCopy];
+    item[(__bridge id)kSecValueData] = data;
+    item[(__bridge id)kSecAttrAccessible] = (__bridge id)kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly;
+    return SecItemAdd((__bridge CFDictionaryRef)item, NULL) == errSecSuccess;
+}
+
+static NSArray<NSString *> *WCLoadSavedTokens(void) {
+    NSArray<NSString *> *keychain = WCLoadTokensFromKeychain();
+    if (keychain) return keychain;
+    NSArray<NSString *> *legacy = [NSUserDefaults.standardUserDefaults stringArrayForKey:kSandboxTokensKey];
+    if (legacy.count && WCSaveTokensToKeychain(legacy)) {
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:kSandboxTokensKey];
+        WCSandboxLog(@"token: migrated %lu saved token(s) to keychain", (unsigned long)legacy.count);
+    }
+    return legacy ?: @[];
+}
+
+static void WCPersistTokens(NSArray<NSString *> *tokens) {
+    if (WCSaveTokensToKeychain(tokens)) {
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:kSandboxTokensKey];
+    } else {
+        // Keychain 不可用时回退，避免导入成功却重启丢失。
+        if (tokens.count) {
+            [NSUserDefaults.standardUserDefaults setObject:tokens forKey:kSandboxTokensKey];
+        } else {
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:kSandboxTokensKey];
+        }
+    }
+}
+
+#pragma mark Token 消费 / 导入 / 清除
 
 int64_t WCConsumeSandboxToken(NSString *token) {
     NSString *trimmed = [token stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (!trimmed.length) return -1;
-    const char *raw = trimmed.UTF8String;
-    if (!raw || !raw[0]) return -1;
-    int64_t handle = sandbox_extension_consume(raw);
+    if (!WCIsWellFormedToken(trimmed)) {
+        WCSandboxLog(@"token: rejected malformed token");
+        return -1;
+    }
+    int64_t handle = sandbox_extension_consume(trimmed.UTF8String);
     if (handle >= 0) {
-        WCSandboxLog(@"token: consumed (handle=%lld)", handle);
+        WCSandboxLog(@"token: consumed %@ (handle=%lld)", WCExtractTokenPath(trimmed), handle);
+        NSLock *lock = WCTokenLock();
+        [lock lock];
+        if (!WCConsumedTokenRoots) WCConsumedTokenRoots = [NSMutableSet set];
+        if (!WCConsumedTokenHandles) WCConsumedTokenHandles = [NSMutableArray array];
+        [WCConsumedTokenRoots addObject:WCExtractTokenPath(trimmed)];
+        [WCConsumedTokenHandles addObject:@(handle)];
+        [lock unlock];
     } else {
         WCSandboxLog(@"token: consume failed (errno=%d)", errno);
     }
@@ -97,27 +204,19 @@ int64_t WCConsumeSandboxToken(NSString *token) {
 }
 
 NSArray<NSString *> *WCConsumeSavedSandboxTokens(void) {
-    NSArray<NSString *> *saved = [NSUserDefaults.standardUserDefaults stringArrayForKey:kSandboxTokensKey];
+    NSArray<NSString *> *saved = WCLoadSavedTokens();
     if (!saved.count) return @[];
-    NSMutableSet<NSString *> *roots = [NSMutableSet set];
+    NSMutableArray<NSString *> *valid = [NSMutableArray array];
     for (NSString *raw in saved) {
-        if (WCConsumeSandboxToken(raw) >= 0) {
-            NSString *path = WCExtractTokenPath(raw);
-            if (path.length) [roots addObject:WCNormalizeTokenPath(path)];
-        }
+        if (WCConsumeSandboxToken(raw) >= 0) [valid addObject:raw];
     }
-    NSLock *lock = WCTokenLock();
-    [lock lock];
-    if (!WCConsumedTokenRoots) WCConsumedTokenRoots = [NSMutableSet set];
-    [WCConsumedTokenRoots unionSet:roots];
-    NSArray<NSString *> *sorted = [WCConsumedTokenRoots.allObjects sortedArrayUsingSelector:@selector(compare:)];
-    [lock unlock];
-    return sorted;
+    if (valid.count != saved.count) WCPersistTokens(valid); // 剔除已失效的
+    return WCActiveSandboxTokenPaths();
 }
 
 NSInteger WCImportSandboxTokens(NSString *raw, NSArray<NSString *> *_Nullable *_Nullable addedPaths) {
     NSArray<NSString *> *lines = [raw componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
-    NSMutableArray<NSString *> *saved = [([NSUserDefaults.standardUserDefaults stringArrayForKey:kSandboxTokensKey] ?: @[]) mutableCopy];
+    NSMutableArray<NSString *> *saved = [WCLoadSavedTokens() mutableCopy];
     NSMutableArray<NSString *> *added = [NSMutableArray array];
     NSInteger consumed = 0;
 
@@ -126,24 +225,11 @@ NSInteger WCImportSandboxTokens(NSString *raw, NSArray<NSString *> *_Nullable *_
         if (!tok.length) continue;
         if (WCConsumeSandboxToken(tok) >= 0) {
             consumed += 1;
-            NSString *path = WCExtractTokenPath(tok);
-            if (path.length) {
-                NSString *norm = WCNormalizeTokenPath(path);
-                NSLock *lock = WCTokenLock();
-                [lock lock];
-                if (!WCConsumedTokenRoots) WCConsumedTokenRoots = [NSMutableSet set];
-                [WCConsumedTokenRoots addObject:norm];
-                [lock unlock];
-                [added addObject:norm];
-            }
-            if (![saved containsObject:tok]) {
-                [saved addObject:tok];
-            }
+            [added addObject:WCExtractTokenPath(tok)];
+            if (![saved containsObject:tok]) [saved addObject:tok];
         }
     }
-    if (consumed > 0) {
-        [NSUserDefaults.standardUserDefaults setObject:saved forKey:kSandboxTokensKey];
-    }
+    if (consumed > 0) WCPersistTokens(saved);
     if (addedPaths) *addedPaths = added;
     return consumed;
 }
@@ -158,12 +244,72 @@ NSArray<NSString *> *WCActiveSandboxTokenPaths(void) {
     return sorted;
 }
 
+BOOL WCHasSandboxTokenCoverage(NSString *path) {
+    NSString *target = WCNormalizeTokenPath(path);
+    if (!target.length) return NO;
+    for (NSString *root in WCActiveSandboxTokenPaths()) {
+        if ([target isEqualToString:root] || [target hasPrefix:[root stringByAppendingString:@"/"]]) return YES;
+    }
+    return NO;
+}
+
 void WCClearSandboxTokens(void) {
+    WCPersistTokens(@[]);
     [NSUserDefaults.standardUserDefaults removeObjectForKey:kSandboxTokensKey];
     NSLock *lock = WCTokenLock();
     [lock lock];
+    for (NSNumber *handle in WCConsumedTokenHandles) {
+        sandbox_extension_release(handle.longLongValue);
+    }
+    [WCConsumedTokenHandles removeAllObjects];
     [WCConsumedTokenRoots removeAllObjects];
     [lock unlock];
+    WCSandboxLog(@"token: cleared imported tokens");
+}
+
+#pragma mark 激活助手：发行 Token
+
+NSDictionary<NSString *, id> *WCIssueActivationTokens(void) {
+    NSMutableArray<NSString *> *issued = [NSMutableArray array];
+    NSMutableArray<NSString *> *failed = [NSMutableArray array];
+
+    for (NSString *root in WCActivationTokenRoots()) {
+        // 已导入 Token 覆盖该根时不必再走逃逸通道；否则先申请路径权限，
+        // 发行必须在持有扩展期间完成（与 HDManager 的 wq_grant → issue 一致）。
+        int64_t grant = -1;
+        BOOL covered = WCHasSandboxTokenCoverage(root);
+        if (!covered) {
+            NSString *method = nil;
+            grant = WCGrantAccess(root, &method);
+            if (grant < 0) {
+                [failed addObject:[NSString stringWithFormat:@"%@: grant failed", root]];
+                WCSandboxLog(@"token: issue grant failed for %@", root);
+                continue;
+            }
+        }
+        char *raw = sandbox_extension_issue_file("com.apple.app-sandbox.read-write",
+                                                 root.fileSystemRepresentation, 0);
+        if (grant >= 0) WCReleaseAccess(grant);
+        if (!raw) {
+            [failed addObject:[NSString stringWithFormat:@"%@: issue failed (errno=%d)", root, errno]];
+            WCSandboxLog(@"token: issue failed for %@ (errno=%d)", root, errno);
+            continue;
+        }
+        NSString *token = [NSString stringWithUTF8String:raw];
+        free(raw);
+        if (token.length) {
+            [issued addObject:token];
+            WCSandboxLog(@"token: issued for %@", root);
+        } else {
+            [failed addObject:[NSString stringWithFormat:@"%@: issue failed", root]];
+        }
+    }
+
+    return @{
+        @"tokens": issued.copy,
+        @"text": [issued componentsJoinedByString:@"\n"],
+        @"failed": failed.copy,
+    };
 }
 
 #pragma mark - 生效签名里的 App Group
@@ -484,6 +630,12 @@ static int64_t WCGrantViaGroups(NSString *path, NSMutableArray<NSString *> *atte
 static int64_t WCGrantAccessVerbose(NSString *path, NSMutableArray<NSString *> *attempts) {
     if (WCDirectlyAccessible(path)) {
         if (attempts) [attempts insertObject:NSLocalizedString(@"direct: ok (outside the sandbox, no extension needed)", nil) atIndex:0];
+        return WC_DIRECT_HANDLE;
+    }
+    // 已导入 Token 覆盖该路径时直接走普通文件访问，不再连 siriactionsd
+    // （与 HDManager wq_grant 的 token 覆盖短路一致）。
+    if (WCHasSandboxTokenCoverage(path)) {
+        if (attempts) [attempts insertObject:@"sandbox token: ok" atIndex:0];
         return WC_DIRECT_HANDLE;
     }
     // 选中的通道先试；失败再试另一条，不把用户锁死在一条坏路上。
