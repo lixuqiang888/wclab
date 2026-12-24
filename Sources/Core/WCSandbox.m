@@ -282,8 +282,8 @@ NSDictionary<NSString *, id> *WCIssueActivationTokens(void) {
             NSString *method = nil;
             grant = WCGrantAccess(root, &method);
             if (grant < 0) {
-                [failed addObject:[NSString stringWithFormat:@"%@: grant failed", root]];
-                WCSandboxLog(@"token: issue grant failed for %@", root);
+                [failed addObject:[NSString stringWithFormat:@"%@: grant failed (%@)", root, method ?: @"unknown"]];
+                WCSandboxLog(@"token: issue grant failed for %@ (%@)", root, method ?: @"unknown");
                 continue;
             }
         }
@@ -732,6 +732,9 @@ BOOL WCProcessIsRunning(NSString *name) {
 NSString *WCAppGroupDiagnostics(void) {
     NSMutableString *out = [NSMutableString string];
     [out appendFormat:@"Bundle ID: %@\n", NSBundle.mainBundle.bundleIdentifier ?: @"?"];
+    // siriactionsd 按 application-identifier 识别身份（见 HDManager
+    // wq_hd_identity_check）：后缀必须与安装的 Bundle ID 一致，否则切断连接。
+    [out appendFormat:@"application-identifier: %@\n", WCCopyEntitlement(@"application-identifier") ?: @"(none)"];
     NSString *override = WCAppGroupOverride();
     [out appendFormat:NSLocalizedString(@"Set manually: %@\n", nil), override ?: NSLocalizedString(@"(none)", nil)];
     [out appendFormat:NSLocalizedString(@"Worked before: %@\n", nil), WCLastGoodGroup ?: NSLocalizedString(@"(none)", nil)];
