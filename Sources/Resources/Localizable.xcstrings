@@ -12200,6 +12200,292 @@
           }
         }
       }
+    },
+    "Could not generate tokens. This copy of WCLab may not be able to reach hotd0g.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token 生成失败，当前这份 WCLab 可能连不上 hotd0g。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token 產生失敗，目前這份 WCLab 可能連不上 hotd0g。"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không tạo được token. Bản WCLab này có thể không kết nối được hotd0g."
+          }
+        }
+      }
+    },
+    "Generate and Copy Tokens": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成并复制 Token"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "產生並複製 Token"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạo và sao chép Token"
+          }
+        }
+      }
+    },
+    "Generating Tokens…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在生成 Token…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在產生 Token…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang tạo Token…"
+          }
+        }
+      }
+    },
+    "Import Token": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入 Token"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯入 Token"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập Token"
+          }
+        }
+      }
+    },
+    "Import from Clipboard": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从剪贴板导入"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從剪貼簿匯入"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập từ bảng nhớ tạm"
+          }
+        }
+      }
+    },
+    "Issues read-write tokens for the app containers, Media and Library roots and copies them to the clipboard, so another app can import them and run with any Bundle ID. Requires this copy of WCLab to reach hotd0g (exact profile App ID).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为应用容器、Media 与 Library 三条根路径发行读写 Token 并复制到剪贴板，供其它 App 导入后以任意 Bundle ID 运行。要求当前这份 WCLab 能连通 hotd0g（精确的描述文件 App ID）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為應用容器、Media 與 Library 三條根路徑發行讀寫 Token 並複製到剪貼簿，供其他 App 匯入後以任意 Bundle ID 執行。要求目前這份 WCLab 能連通 hotd0g（精確的描述檔 App ID）。"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phát hành token đọc-ghi cho vùng chứa ứng dụng, Media và Library rồi sao chép vào bảng nhớ tạm, để ứng dụng khác nhập và chạy với bất kỳ Bundle ID nào. Yêu cầu bản WCLab này kết nối được hotd0g (App ID chính xác trong profile)."
+          }
+        }
+      }
+    },
+    "Read-write": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可读写"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可讀寫"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đọc-ghi"
+          }
+        }
+      }
+    },
+    "Related Projects": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相关项目"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相關專案"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dự án liên quan"
+          }
+        }
+      }
+    },
+    "Some tokens could not be generated. The rest were copied to the clipboard.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分 Token 生成失败，其余已复制到剪贴板。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分 Token 產生失敗，其餘已複製到剪貼簿。"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Một số token không tạo được. Phần còn lại đã sao chép vào bảng nhớ tạm."
+          }
+        }
+      }
+    },
+    "Supports importing multiple tokens at once, one per line. Paste tokens generated by HDManager, Facet or YangJiiii/blobswap so WCLab can run with any Bundle ID without needing the exact profile App ID.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持一次导入多个 Token，每行一条。粘贴 HDManager、Facet 或 YangJiiii/blobswap 生成的 Token，WCLab 即可用任意 Bundle ID 运行，无需精确的描述文件 App ID。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支援一次匯入多個 Token，每行一條。貼上 HDManager、Facet 或 YangJiiii/blobswap 產生的 Token，WCLab 即可用任意 Bundle ID 執行，無需精確的描述檔 App ID。"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hỗ trợ nhập nhiều token cùng lúc, mỗi dòng một token. Dán token do HDManager, Facet hoặc YangJiiii/blobswap tạo để WCLab chạy với bất kỳ Bundle ID nào mà không cần App ID chính xác trong profile."
+          }
+        }
+      }
+    },
+    "Tokens generated and copied to the clipboard.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token 已生成并复制到剪贴板。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token 已產生並複製到剪貼簿。"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token đã được tạo và sao chép vào bảng nhớ tạm."
+          }
+        }
+      }
+    },
+    "Clear imported tokens?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除导入的 Token？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除匯入的 Token？"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xoá token đã nhập?"
+          }
+        }
+      }
+    },
+    "This immediately revokes the sandbox extensions in this process and deletes the saved tokens.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会立即撤销当前进程的沙盒扩展，并删除已保存的 Token。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "會立即撤銷目前程序的沙盒擴充，並刪除已儲存的 Token。"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thao tác này sẽ thu hồi ngay các mở rộng hộp cát trong tiến trình hiện tại và xoá token đã lưu."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
