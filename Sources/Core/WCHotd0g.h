@@ -5,11 +5,10 @@
 //  sandbox extension。不需要 App Group，能到 /private/var/mobile/Containers
 // 和 /private/var/mobile/Media —— 微信容器就在前者里。
 //
-//  实现来自 hotd0g (https://github.com/lostfnm/hotd0g, GPL-3.0) 与 blobswap
-//  (https://github.com/rooootdev/blobswap, GPL-3.0)，修掉了三个会让它假装成功的问题：
-//    1. 伪造的 identifier 必须带空 domain 段：fp:/<blob>/<provider>/<domain>/<item>；
-//    2. 载体书签必须是真正的 provider 书签（先引导拿 CloudDocs 的真实 blob）；
-//    3. 目标必须真的能打开，不能拿一个"解析到自己容器"的 token 当成功。
+//  实现移植自 HDManager 0.7.3（hseons/HDManager，GPL-3.0）的
+//  Hotd0gShim（上游 hotd0g / WQ Files）：carrier 多来源搜索与持久化、
+//  连接探活与身份检查、Photos/Library/fid/plain 三路由。能到
+//  /private/var/mobile/{Containers,Media,Library}。
 //
 
 #import <Foundation/Foundation.h>
