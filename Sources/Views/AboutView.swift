@@ -206,6 +206,8 @@ struct CreditsView: View {
                 credit("worse_query", author: "forcequitOS · Taj C", url: "https://github.com/forcequitOS/worse_query")
                 credit("GestaltX", author: "huami1314", url: "https://github.com/huami1314/GestaltX")
                 credit("WCABTestConfig", author: "huami1314", url: "https://github.com/huami1314/WCABTestConfig")
+                credit("HDManager", author: "hseons", url: "https://github.com/hseons/HDManager")
+                credit("blobswap", author: "YangJiiii", url: "https://github.com/YangJiiii/blobswap")
             }
         }
         .navigationTitle("Credits & Licenses")
