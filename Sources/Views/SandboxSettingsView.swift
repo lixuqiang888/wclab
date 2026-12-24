@@ -183,6 +183,13 @@ struct SandboxTokenView: View {
         List {
             Section {
                 Button {
+                    issueAndImport()
+                } label: {
+                    Label(isIssuing ? String(localized: "Generating Tokens…") : String(localized: "Auto Generate and Import"),
+                          systemImage: "bolt.horizontal.circle")
+                }
+                .disabled(isIssuing)
+                Button {
                     issueAndCopy()
                 } label: {
                     Label(isIssuing ? String(localized: "Generating Tokens…") : String(localized: "Generate and Copy Tokens"),
@@ -298,6 +305,35 @@ struct SandboxTokenView: View {
                     statusMessage = failed.isEmpty
                         ? String(localized: "Tokens generated and copied to the clipboard.")
                         : String(localized: "Some tokens could not be generated. The rest were copied to the clipboard.")
+                } else {
+                    statusMessage = String(localized: "Could not generate tokens. This copy of WCLab may not be able to reach hotd0g.")
+                }
+            }
+        }
+    }
+
+    /// 一键：生成 Token 后直接导入本 App 并激活，省去复制/粘贴往返。
+    /// 同时把 Token 留在剪贴板，方便再导入其它 App。
+    private func issueAndImport() {
+        isIssuing = true
+        Task.detached(priority: .userInitiated) {
+            let result = WCIssueActivationTokens()
+            let text = result["text"] as? String ?? ""
+            let failed = result["failed"] as? [String] ?? []
+            let issuedCount = (result["tokens"] as? [String])?.count ?? 0
+            let consumed = issuedCount > 0 ? WCImportSandboxTokens(text, nil) : 0
+            await MainActor.run {
+                isIssuing = false
+                if consumed > 0 {
+                    UIPasteboard.general.string = text
+                    paths = WCActiveSandboxTokenPaths()
+                    store.bootstrapEnvironment(showError: false)
+                    statusMessage = failed.isEmpty
+                        ? String(localized: "Tokens generated, imported and activated.")
+                        : String(localized: "Some tokens could not be generated. The rest were imported and activated.")
+                } else if issuedCount > 0 {
+                    UIPasteboard.general.string = text
+                    statusMessage = String(localized: "Tokens generated and copied, but importing them failed.")
                 } else {
                     statusMessage = String(localized: "Could not generate tokens. This copy of WCLab may not be able to reach hotd0g.")
                 }
