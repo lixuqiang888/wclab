@@ -119,6 +119,15 @@ struct ContentView: View {
             store.bootstrapEnvironment(showError: false)
             store.syncCatalog()
             if guideShown { starPrompt.startIfEligible() }
+            // 安装后首次启动自动生成并直接导入沙盒 Token，不用手动操作；
+            // 已有 Token 覆盖三条根路径时内部直接跳过。自动失败不弹窗，
+            // 用户可到关于 → 沙盒 Token 手动生成/导入。
+            let autoImported = await Task.detached(priority: .userInitiated) {
+                WCAutoIssueAndImportSandboxTokens()
+            }.value
+            if autoImported > 0 {
+                store.bootstrapEnvironment(showError: false)
+            }
         }
     }
 
