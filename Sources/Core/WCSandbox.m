@@ -114,7 +114,7 @@ static BOOL WCIsWellFormedToken(NSString *token) {
 
 #pragma mark Token 存储（Keychain 优先，旧 UserDefaults 自动迁移）
 
-static NSString *const kTokenKeychainService = @"com.huami.wclab.sandboxTokens";
+static NSString *const kTokenKeychainService = @"com.monkey.wclab.sandboxTokens";
 static NSString *const kTokenKeychainAccount = @"tokens.v1";
 
 static NSDictionary *WCTokenKeychainQuery(void) {
