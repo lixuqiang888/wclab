@@ -306,7 +306,7 @@ struct SandboxTokenView: View {
                         ? String(localized: "Tokens generated and copied to the clipboard.")
                         : String(localized: "Some tokens could not be generated. The rest were copied to the clipboard.")
                 } else {
-                    statusMessage = String(localized: "Could not generate tokens. This copy of WCLab may not be able to reach hotd0g.")
+                    statusMessage = String(localized: "Could not generate tokens. This copy of WCLab may not be able to reach hotd0g.") + (failed.isEmpty ? "" : "\n\n" + failed.joined(separator: "\n"))
                 }
             }
         }
@@ -335,7 +335,7 @@ struct SandboxTokenView: View {
                     UIPasteboard.general.string = text
                     statusMessage = String(localized: "Tokens generated and copied, but importing them failed.")
                 } else {
-                    statusMessage = String(localized: "Could not generate tokens. This copy of WCLab may not be able to reach hotd0g.")
+                    statusMessage = String(localized: "Could not generate tokens. This copy of WCLab may not be able to reach hotd0g.") + (failed.isEmpty ? "" : "\n\n" + failed.joined(separator: "\n"))
                 }
             }
         }
