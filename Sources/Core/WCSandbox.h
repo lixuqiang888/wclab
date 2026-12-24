@@ -104,4 +104,10 @@ NSDictionary<NSString *, id> *WCIssueActivationTokens(void);
 /// 已生效 Token 是否覆盖 path（等于根路径或在其之下）。
 BOOL WCHasSandboxTokenCoverage(NSString *path);
 
+/// 安装后首次启动自动生成并直接导入 Token：三条根路径已被已保存 Token
+/// 覆盖时直接返回 0 不做任何事；否则发行后立即导入本 App 并持久化，
+/// 返回成功导入条数。失败（连不上 hotd0g 等）返回 0，用户可到
+/// 设置 → 沙盒 Token 手动生成/导入。应在后台线程调用。
+NSInteger WCAutoIssueAndImportSandboxTokens(void);
+
 NS_ASSUME_NONNULL_END

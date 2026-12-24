@@ -312,6 +312,25 @@ NSDictionary<NSString *, id> *WCIssueActivationTokens(void) {
     };
 }
 
+NSInteger WCAutoIssueAndImportSandboxTokens(void) {
+    // 三条根路径已被已保存 Token 覆盖：安装后已自动导入过，不重复发行。
+    BOOL allCovered = YES;
+    for (NSString *root in WCActivationTokenRoots()) {
+        if (!WCHasSandboxTokenCoverage(root)) { allCovered = NO; break; }
+    }
+    if (allCovered) return 0;
+
+    NSDictionary<NSString *, id> *result = WCIssueActivationTokens();
+    NSString *text = result[@"text"];
+    if (![text isKindOfClass:NSString.class] || !text.length) {
+        WCSandboxLog(@"token: auto issue failed, manual import remains available");
+        return 0;
+    }
+    NSInteger imported = WCImportSandboxTokens(text, nil);
+    WCSandboxLog(@"token: auto issued and imported %ld token(s)", (long)imported);
+    return imported;
+}
+
 #pragma mark - 生效签名里的 App Group
 
 static id WCCopyEntitlement(NSString *key) {
