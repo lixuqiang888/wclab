@@ -37,7 +37,18 @@ jobs:
           xcode-version: latest-stable
 
       - name: Install ldid
-        run: brew install ldid
+        run: |
+          # Homebrew 已不再为 Intel macOS 提供 bottle，brew install 需源码编译且 link 失败；
+          # 改用 Procursus 预编译 ldid。
+          case "$(uname -m)" in
+            arm64) asset=ldid_macosx_arm64 ;;
+            *) asset=ldid_macosx_x86_64 ;;
+          esac
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/ldid" "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$asset"
+          chmod +x "$RUNNER_TEMP/bin/ldid"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/ldid" 2>&1 | head -1 || true
 
       - name: Build IPA
         id: build
